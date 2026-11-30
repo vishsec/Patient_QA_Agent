@@ -16,10 +16,11 @@ import os
 import time
 import socket
 from qa.retriever import search_local, search_mcp
+from qa.gates import DISCLAIMER
 
 
 GOLDEN_QUESTION = "Why was lisinopril reduced to 5mg?"
-DEF_ANSWER = "The dose was reduced because creatinine rose [P001/week=3/note]."
+DEF_ANSWER = 'The dose was reduced because "Creatinine rose to 1.4 mg/dL" [P001/week=3/note].'
 
 @pytest.fixture(scope="module", autouse=True) # a setup fn that loads all my patient data. and run auto for this file(module).
 def _loadall():
@@ -61,7 +62,8 @@ def test_resume_approve(fake_LLM_call):
     _ask(graph, cfg)
     res = _resume(graph, cfg, {"approved": True})
     assert res["status"] == "approved"
-    assert res["answer"] == DEF_ANSWER
+    assert res["answer"].startswith(DEF_ANSWER)
+    assert DISCLAIMER in res["answer"]
 
 def test_resume_reject(fake_LLM_call):
     graph, cfg = make_graph(), _cfg()
@@ -75,7 +77,7 @@ def test_resume_edited(fake_LLM_call):
     _ask(graph, cfg)
     res = _resume(graph, cfg, {"approved": True, "edits": "Edited answer [P001/week=3/note]"})
     assert res["status"] == "approved"
-    assert res["answer"] == "Edited answer [P001/week=3/note]"
+    assert res["answer"].startswith("Edited answer [P001/week=3/note]")
 
 #testing replay cache 
 # no fake_llm , monkey patch is closed and we are back to the real path, but we only set attrubite using monkey path for test isolation for this FNs

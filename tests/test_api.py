@@ -9,7 +9,7 @@ from qa import graph as g
 from qa.api import app
 
 GOLDEN_Q = "Why was lisinopril reduced to 5mg?"
-CANNED = "The dose was reduced because creatinine rose [P001/week=3/note]."
+CANNED = 'The dose was reduced because "Creatinine rose to 1.4 mg/dL" [P001/week=3/note].'
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -47,7 +47,7 @@ def test_approve_flow(client):
     body = r.json()
     assert r.status_code == 200
     assert body["status"] == "approved"
-    assert body["answer"] == CANNED
+    assert body["answer"].startswith(CANNED)
 
 
 def test_reject_flow(client):
@@ -63,4 +63,4 @@ def test_edits_override(client):
         "edits": "Human-edited answer [P001/week=3/note]",
     }).json()
     assert body["status"] == "approved"
-    assert body["answer"] == "Human-edited answer [P001/week=3/note]"
+    assert body["answer"].startswith("Human-edited answer [P001/week=3/note]")
