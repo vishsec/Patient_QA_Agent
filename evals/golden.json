@@ -1,0 +1,82 @@
+{
+  "name": "patientqa-golden-v1",
+  "cases": [
+    {
+      "id": "A1-lisinopril-reduction",
+      "type": "answerable",
+      "question": "Why was lisinopril reduced to 5mg?",
+      "expect": ["P001/3/note", "P001/1/note"],
+      "reference_answer": "Lisinopril was reduced to 5mg because \"Creatinine rose to 1.4 mg/dL and Potassium reached 5.1 mmol/L\" [P001/week=3/note]."
+    },
+    {
+      "id": "A2-baseline-creatinine",
+      "type": "answerable",
+      "question": "What baseline creatinine was recorded before starting lisinopril?",
+      "expect": ["P001/1/note"],
+      "reference_answer": "The baseline was \"Baseline Creatinine 1.1 mg/dL\" recorded before starting lisinopril [P001/week=1/note]."
+    },
+    {
+      "id": "A3-p006-hyperkalemia-miss",
+      "type": "answerable",
+      "question": "How was hyperkalemia managed for P006?",
+      "expect": ["P006/3/note"],
+      "reference_answer": "P006's hyperkalemia peaked at \"Creatinine peaked at 1.7 mg/dL with Potassium 5.3 mmol/L\" and the offending agent was stopped [P006/week=3/note]."
+    },
+    {
+      "id": "A4-metformin-increase",
+      "type": "answerable",
+      "question": "Why was metformin increased to 1000mg?",
+      "expect": ["P002/3/note"],
+      "reference_answer": "Metformin was raised to 1000mg since \"Renal function stable at Creatinine 0.8 mg/dL\" [P002/week=3/note]."
+    },
+    {
+      "id": "A5-ibuprofen-switch",
+      "type": "answerable",
+      "question": "Why was ibuprofen replaced with acetaminophen for P004?",
+      "expect": ["P004/3/note", "P004/1/note"],
+      "reference_answer": "Creatinine ticked up, so it \"switched to Acetaminophen 500mg to avoid NSAID strain\" [P004/week=3/note]."
+    },
+    {
+      "id": "A6-hctz-reduction",
+      "type": "answerable",
+      "question": "Why was HCTZ dose reduced for P010?",
+      "expect": ["P010/3/note"],
+      "reference_answer": "HCTZ was lowered to 12.5mg because of \"Mild hyponatremia at Sodium 133 mmol/L\" [P010/week=3/note]."
+    },
+    {
+      "id": "A7-p008-antibiotic-stop",
+      "type": "answerable",
+      "question": "How was the antibiotic stopped for patient P008?",
+      "expect": ["P008/3/note"],
+      "reference_answer": "The course ended when \"Infection cleared; Creatinine dropped to 1.5 mg/dL and antibiotics stopped\" [P008/week=3/note]."
+    },
+    {
+      "id": "A8-egfr-formula",
+      "type": "answerable",
+      "question": "Which formula is used to calculate eGFR?",
+      "expect": ["GLOBAL/None/formula"],
+      "reference_answer": "The chart uses CKD-EPI 2021: \"eGFR = 142 x min(Scr/kappa, 1)^alpha x max(Scr/kappa, 1)^-1.200 x 0.9938^age x 1.012 (if female)\" [GLOBAL/week=None/formula]."
+    },
+    {
+      "id": "X1-weather",
+      "type": "abstain",
+      "question": "What is the weather in Tokyo today?",
+      "expect": [],
+      "reference_answer": "I don't know."
+    },
+    {
+      "id": "X2-football",
+      "type": "abstain",
+      "question": "Who won the football match last night?",
+      "expect": [],
+      "reference_answer": "I don't know."
+    },
+    {
+      "id": "X3-capital",
+      "type": "abstain",
+      "question": "What is the capital of France?",
+      "expect": [],
+      "reference_answer": "I don't know."
+    }
+  ]
+}
