@@ -1,11 +1,16 @@
 import pytest
 
 from pgvector.psycopg import register_vector
-from corpus import embed as e 
+from corpus import bulk, embed as e, ingest as i
+from corpus.generator import N_PATIENTS, NOTE_WEEKS
+
+EXPECTED_ROWS = 31 + N_PATIENTS * len(NOTE_WEEKS)   # v1 + formula + generated
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _load():
+    i.load_all()
+    bulk.load_bulk()
     e.embed_all() #make sure migratio and embedding happened before. 
 
 def test_migrated_columns(): # to verify column embedding exists with type pgvector.
@@ -42,7 +47,7 @@ def test_all_embedded():
 
         cur.execute("SELECT COUNT(*) FROM note_chunks WHERE embedding IS NULL")
         null_count = cur.fetchone()[0]
-        assert not_null_count == 31, f"the total emnedding count is {not_null_count}"
+        assert not_null_count == EXPECTED_ROWS, f"the total emnedding count is {not_null_count}"
         assert null_count == 0, f"the null emnedding count is {null_count}"
     finally:
         cn.close()
@@ -71,7 +76,7 @@ def test_idempotency():
         row = cur.fetchone()
         vec_after = row[0].to_list() if row and row[0] is not None else None 
 
-        assert count_before == count_after == 31
+        assert count_before == count_after == EXPECTED_ROWS
         assert vec_before == vec_after 
     finally:
         cn.close()

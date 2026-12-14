@@ -33,10 +33,13 @@ def embed_all():
 
         vectors = embed_texts([r[3] for r in rows])
 
-        for(pid, week, kind, _) , vec in zip(rows, vectors):
-            cur.execute("UPDATE note_chunks SET embedding = %s "
-                        "WHERE patient_id = %s AND kind = %s AND week is NOT DISTINCT FROM %s", 
-                        (vec, pid, kind, week))
+        updates = [
+            (vec, pid, kind, week)
+            for (pid, week, kind, _), vec in zip(rows, vectors)
+        ]
+        cur.executemany("UPDATE note_chunks SET embedding = %s "
+                        "WHERE patient_id = %s AND kind = %s AND week is NOT DISTINCT FROM %s",
+                        updates)
 
         cn.commit()
         

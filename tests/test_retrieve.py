@@ -1,10 +1,12 @@
 import pytest
 
-from corpus import embed as e
+from corpus import bulk, embed as e, ingest as i
 from corpus import retrieve as r
 
 @pytest.fixture(scope="module", autouse=True)
 def _load():
+    i.load_all()
+    bulk.load_bulk()
     e.embed_all()          # load_all() may have wiped vectors — re-embed first
 
 GOLDEN = [
@@ -34,3 +36,11 @@ def test_k_limit_and_order():
     assert len(results) <= 3
     sims = [row["similarity"] for row in results]
     assert sims == sorted(sims, reverse=True)
+
+
+def test_tiebreak_is_deterministic():
+    key = lambda rows: [(row["patient_id"], row["week"], row["kind"])
+                        for row in rows]
+    a = r.search_text("creatinine rising", k=10)
+    b = r.search_text("creatinine rising", k=10)
+    assert key(a) == key(b)

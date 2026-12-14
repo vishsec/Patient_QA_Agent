@@ -6,6 +6,9 @@ __pycache__
 .venv/
 venv/
 
+evolve.md
+data/bulk_cache.json
+tests/fixtures/replay/
 
 .pytest_cache/
 .ruff_cache/

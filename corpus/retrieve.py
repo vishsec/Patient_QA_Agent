@@ -11,7 +11,9 @@ def search_text(text: str, k : int=3) -> list[dict]:
         register_vector(cn)
         cur = cn.cursor(row_factory=dict_row)
         cur.execute("""SELECT patient_id, week, kind, text, 1 - (embedding <=> %s::vector) AS similarity
-         FROM note_chunks WHERE embedding is NOT NULL ORDER BY embedding <=> %s::vector LIMIT %s""", (vec, vec, k),)
+         FROM note_chunks WHERE embedding is NOT NULL
+         ORDER BY embedding <=> %s::vector, patient_id, kind, week NULLS FIRST
+         LIMIT %s""", (vec, vec, k),)
         return cur.fetchall()
     finally:
         cn.close()
