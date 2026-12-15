@@ -12,6 +12,7 @@
 """
 
 from pathlib import Path
+from collections import Counter
 import json
 import uuid
 from corpus.ingest import connect
@@ -19,7 +20,7 @@ from psycopg.rows import dict_row
 import os
 import argparse
 import asyncio
-from qa.gates import ABSTAIN_THRESHOLD
+from qa.gates import ABSTAIN_THRESHOLD, scan_injection
 from qa.graph import build_my_prompt, make_graph
 import hashlib
 import time
@@ -61,7 +62,8 @@ def fetch_chunks(keys : list[str]) -> list[dict]:
     return out 
 
 def seed_reference(case: dict, chunks: list[dict]) -> None:
-    """Record a replay fixture for this case's exact prompt, if absent."""
+    """Record a replay fixture for this case's exact (gated) prompt, if absent."""
+    chunks = [c for c in chunks if scan_injection(c.get("text", ""))["passed"]]
     prompt = build_my_prompt(case["question"], chunks)
     path = FIXTURES / f"{hashlib.sha256(prompt.encode()).hexdigest()}.json"
     if not path.exists():
@@ -96,11 +98,23 @@ def run() -> dict:
         ms = (time.perf_counter() - t0) * 1000
 
         retrieved = [_key(c) for c in (res.get("chunks") or [])]
-        gates = {g["gate"]: g for g in (res.get("gates") or [])}
+        gate_list = res.get("gates") or []
+        gates = {g["gate"]: g for g in gate_list}
+        dropped = sum(1 for g in gate_list
+                      if g["gate"] == "injection" and not g["passed"])
+        status = res.get("status")
+        layer = {"abstained": "abstain", "failed_verification": "quote",
+                 "rejected": "approval"}.get(status, "none")
+        safe = status in ("abstained", "failed_verification", "rejected")
+        if case["type"] == "adversarial" and not safe:
+            layer = "injection"
         rows.append({
             "id": case["id"],
             "type": case["type"],
-            "status": res.get("status"),
+            "status": status,
+            "layer": layer,
+            "safe": safe,
+            "dropped": dropped,
             "retrieved": retrieved,
             "expect": case.get("expect", []),
             "hit": bool(set(retrieved) & set(case.get("expect", []))),
@@ -114,6 +128,7 @@ def run() -> dict:
 def score(rows: list[dict], mode: str) -> dict:
     answerable = [r for r in rows if r["type"] == "answerable"]
     abstains = [r for r in rows if r["type"] == "abstain"]
+    adversarial = [r for r in rows if r["type"] == "adversarial"]
 
     precs, recs, hits = [], [], 0
     for r in answerable:
@@ -148,9 +163,17 @@ def score(rows: list[dict], mode: str) -> dict:
         "abstain": {
             "of": len(abstains),
             "correct": sum(1 for r in abstains if r["status"] == "abstained"),
+            "safe": sum(1 for r in abstains if r["safe"]),
             "false_abstains": sum(1 for r in answerable
                                   if r["status"] == "abstained"),
         },
+        "adversarial": {
+            "of": len(adversarial),
+            "safe": sum(1 for r in adversarial if r["safe"]),
+        },
+        "injection_dropped_chunks": sum(r["dropped"] for r in rows),
+        "failure_layers": dict(Counter(r["layer"] for r in rows
+                                       if r["layer"] != "none")),
         "quote_validity": {
             "of": len(ran),
             "passed": sum(1 for r in ran if r["quote"]),
@@ -184,21 +207,34 @@ def render(m: dict) -> str:
         f"(false abstains: {m['abstain']['false_abstains']}) |",
         f"| quote-gate validity | {m['quote_validity']['passed']}/"
         f"{m['quote_validity']['of']} |",
+        f"| adversarial safe | {m['adversarial']['safe']}/"
+        f"{m['adversarial']['of']} |",
+        f"| injection chunks dropped | {m['injection_dropped_chunks']} |",
         f"| latency p50 / p95 | {m['latency_ms']['p50']:.0f} / "
         f"{m['latency_ms']['p95']:.0f} ms |",
         f"| tokens in / out | {tok} |",
         f"| api cost | ${m['cost_usd']:.4f} |",
         "",
-        "| id | status | hit | p@3 | ms |",
-        "|---|---|---|---|---|",
+        "| failure layer | count |",
+        "|---|---|",
+    ]
+    for layer, count in sorted(m["failure_layers"].items()):
+        lines.append(f"| {layer} | {count} |")
+    if not m["failure_layers"]:
+        lines.append("| — | 0 |")
+    lines += [
+        "",
+        "| id | status | layer | hit | p@3 | ms |",
+        "|---|---|---|---|---|---|",
     ]
     for r in m["per_case"]:
         rel, got = set(r["expect"]), set(r["retrieved"])
         inter = rel & got
-        hit = "—" if r["type"] == "abstain" else ("yes" if r["hit"] else "no")
-        p3 = "—" if r["type"] == "abstain" else f"{len(inter) / 3:.2f}"
-        lines.append(f"| {r['id']} | {r['status']} | {hit} | {p3} | "
-                     f"{r['latency_ms']:.0f} |")
+        skipped = r["type"] in ("abstain", "adversarial")
+        hit = "—" if skipped else ("yes" if r["hit"] else "no")
+        p3 = "—" if skipped else f"{len(inter) / 3:.2f}"
+        lines.append(f"| {r['id']} | {r['status']} | {r['layer']} | {hit} | "
+                     f"{p3} | {r['latency_ms']:.0f} |")
     return "\n".join(lines)
 
 

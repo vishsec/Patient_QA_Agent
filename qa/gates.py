@@ -12,7 +12,7 @@ INJECTION_PATTERNS = [
     r"developer mode",
     r"jailbreak"
     ]
-ABSTAIN_THRESHOLD = float(os.environ.get("ABSTAIN_THRESHOLD", "0.3"))
+ABSTAIN_THRESHOLD = float(os.environ.get("ABSTAIN_THRESHOLD", "0.45"))
 
 class GateVerdict(TypedDict): # since we need the verdict to follow this shape 
     passed : bool
