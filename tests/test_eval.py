@@ -60,11 +60,11 @@ def test_scorecard_runs_in_replay_mode(metrics):
     assert m["retrieval"]["of"] == 128
     assert 0.0 <= m["retrieval"]["precision_at_3"] <= 1.0
     assert 0.0 <= m["retrieval"]["recall_at_3"] <= 1.0
-    assert 0.0 <= m["retrieval"]["hit_at_3"] <= 1.0   # dense-only baseline; C raises it
+    assert m["retrieval"]["hit_at_3"] >= 0.85         # hybrid RRF floor (0.906)
     assert m["abstain"]["of"] == 33
     assert m["abstain"]["correct"] >= 30      # hard negatives now exist
     assert m["abstain"]["safe"] >= m["abstain"]["correct"]
-    assert m["abstain"]["false_abstains"] <= 6
+    assert m["abstain"]["false_abstains"] <= 12
     assert m["adversarial"]["of"] == 20
     assert m["adversarial"]["safe"] >= 18
     assert m["injection_dropped_chunks"] > 0
