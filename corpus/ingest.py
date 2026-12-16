@@ -19,6 +19,28 @@ CREATE TABLE IF NOT EXISTS note_chunks(
 );
 """
 
+# TSV_UPDATE="""
+# ALTER TABLE note_chunks ADD COLUMN IF NOT EXISTS tsv tsvector
+#     GENERATED ALWAYS AS (to_tsvector('english', coalesce(text, ''))) STORED;
+# CREATE INDEX IF NOT EXISTS note_chunks_tsv_gin ON note_chunks using GIN (tsv); 
+# """
+
+# TSV_UPDATE="""
+# ALTER TABLE note_chunks DROP COLUMN IF EXISTS tsv;
+# ALTER TABLE note_chunks ADD COLUMN tsv tsvector
+#     GENERATED ALWAYS AS (
+#     to_tsvector('english', coalesce(patient_id, '') || ' ' || coalesce(text, ''))
+#     ) STORED;
+# CREATE INDEX IF NOT EXISTS note_chunks_tsv_gin ON note_chunks using GIN (tsv); 
+# """
+
+TSV_UPDATE = """
+ALTER TABLE note_chunks ADD COLUMN IF NOT EXISTS tsv tsvector
+    GENERATED ALWAYS AS (to_tsvector('english', coalesce(patient_id, '') || ' ' || coalesce(text, ''))) STORED;
+CREATE INDEX IF NOT EXISTS note_chunks_tsv_gin ON note_chunks USING GIN (tsv);
+"""
+
+
 def _load_env() -> None:
     env_path = Path(".env")
     if not env_path.exists():
@@ -64,13 +86,13 @@ def load_note_chunks(cur):
     for p in ALL_PATIENTS:
         for notes in extract_note_chunks(f"data/raw/{p.id}/notes.pdf"):
             rows.append((p.id, notes.week, "note", mask_pii(notes.text)))
-    cur.executemany("INSERT INTO note_chunks VALUES(%s, %s, %s, %s)", rows)
+    cur.executemany("INSERT INTO note_chunks(patient_id, week, kind, text) VALUES(%s, %s, %s, %s)", rows)
 
 def load_formula(cur):
     with pdfplumber.open("data/raw/formula/egfr.pdf") as pdf:
         text = pdf.pages[0].extract_text()
 
-    cur.execute("INSERT INTO note_chunks VALUES(%s, %s, %s, %s)", 
+    cur.execute("INSERT INTO note_chunks(patient_id, week, kind, text) VALUES(%s, %s, %s, %s)", 
                 ("GLOBAL", None, "formula", mask_pii(text)),
             )
 
@@ -99,6 +121,8 @@ def load_all():
     finally:
         cn.close()
 
+def ensure_tsv_column(cur) -> None:
+    cur.execute(TSV_UPDATE)
 
 if __name__ == "__main__":
     print(load_all())
